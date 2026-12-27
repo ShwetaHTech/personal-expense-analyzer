@@ -1,0 +1,12 @@
+
+__pycache__/
+*.py[cod]
+
+.venv/
+venv/
+
+database/*.db
+logs/*.log
+
+output/*.csv
+output/*.txt

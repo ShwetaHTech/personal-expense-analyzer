@@ -1,0 +1,11 @@
+transaction_date,description,amount,transaction_type
+2026-12-01,Reliance Smart,1500,Debit
+2026-12-02,Petrol Pump,2000,Debit
+2026-12-03,Swiggy,450,Debit
+2026-12-04,Electricity Bill,1800,Debit
+2026-12-05,Amazon Shopping,2500,Debit
+2026-12-06,Salary,80000,Credit
+2026-12-07,Medical Store,650,Debit
+2026-12-08,Mobile Recharge,399,Debit
+2026-12-09,Restaurant,850,Debit
+2026-12-10,Friend Transfer,1000,Debit
