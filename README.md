@@ -1,7 +1,8 @@
-
 # Personal Expense Analyzer
 
-A Python and SQLite-based Personal Expense Analyzer that imports CSV transactions, categorizes income and expenses, tracks file-processing history, prevents duplicate file imports, maintains application logs and generates monthly reports.
+A Python and SQLite-based application that imports, validates, categorizes, and analyzes personal financial transactions from Custom CSV, Google Pay, and PhonePe exports.
+
+The application supports multiple users, prevents duplicate imports, stores transactions in SQLite, and generates monthly expense reports.
 
 ## Technologies Used
 
@@ -10,127 +11,140 @@ A Python and SQLite-based Personal Expense Analyzer that imports CSV transaction
 - SQL
 - CSV
 - Python Logging
-- hashlib (SHA-256)
+- SHA-256 Hashing
 
-## Project Structure
+## Key Features
 
-personal-expense-analyzer/
+- Import CSV files directly using their file paths.
+- Support for Custom, Google Pay, and PhonePe CSV formats.
+- Automatic CSV format detection.
+- CSV validation and error handling.
+- Person-wise transaction management.
+- Duplicate file and transaction detection.
+- SQLite database storage.
+- Monthly expense and income reports.
+- Source-wise and category-wise analysis.
+- Application logging.
 
-- main.py
-- database.py
-- categories.py
-- logger_config.py
-- expense_service.py
-- report_generator.py
-- data/transactions.csv
-- database/expenses.db
-- logs/application.log
-- output/expense_summary.csv
-- output/detailed_transactions.csv
-- output/monthly_report.txt
+## Project Setup
 
-## Features
-
-1. CSV transaction import.
-2. Transaction validation.
-3. Debit and Credit identification.
-4. Automatic expense categorization.
-5. SQLite database storage.
-6. File processing history.
-7. Duplicate file protection.
-8. Monthly expense analysis.
-9. CSV and TXT report generation.
-10. Application logging.
-
-## Installation
-
-Install Python 3.
-
-No external Python packages are required.
-
-Check Python installation:
+Clone the repository:
 
 ```bash
-python --version
+git clone YOUR_GITHUB_REPOSITORY_URL
+cd personal-expense-analyzer
 ```
 
-## Run the Application
+Ensure Python 3 is installed.
 
-Open the terminal in the project directory.
+No external packages are required if the project uses only Python standard-library modules.
+
+## How to Run
+
+Use the following command format:
 
 ```bash
-python main.py
+python main.py "CSV_FILE_PATH" --person "PERSON_NAME"
 ```
 
-To process another CSV file:
+Examples:
 
 ```bash
-python main.py data/transactions.csv
+python main.py "data/gpay.csv" --person "Pramod"
+
+python main.py "data/phonepe.csv" --person "Pramod"
+
+python main.py "path/to/custom.csv" --person "Shweta"
 ```
 
-To generate a report for a particular month:
+Optional month filter:
 
 ```bash
-python main.py data/transactions.csv --month 2026-12
+python main.py "data/phonepe.csv" --person "Pramod" --month 2026-12
 ```
 
-## Input CSV Format
+The `--person` argument is mandatory.
 
-The CSV file must contain:
+## Supported CSV Formats
 
-- transaction_date
-- description
-- amount
-- transaction_type
+### Custom CSV
 
-Date format: YYYY-MM-DD
+Required headers:
 
-Transaction type: Debit or Credit.
+`transaction_date, description, amount, transaction_type`
 
-## Generated Reports
+### PhonePe CSV
 
-The application generates:
+Required headers:
 
-1. expense_summary.csv
-2. detailed_transactions.csv
-3. monthly_report.txt
+`Date, Time, Transaction Details, Type, Amount (INR), Transaction ID, UTR No, Account`
 
-All reports are stored inside the output folder.
+### Google Pay CSV
+
+Supports the supplied Google Pay statement export layout, including transaction details and UPI reference numbers.
+
+Unsupported CSV formats are rejected before database insertion.
 
 ## Database
 
-SQLite database file:
+The application uses SQLite to store:
 
-database/expenses.db
+- Transaction details
+- Person information
+- Payment source
+- External transaction IDs
+- UTR numbers
+- Account information
+- File processing history
 
-Tables:
+Existing database records are retained during the non-destructive schema migration. Back up your database before upgrading.
 
-- categories
-- transactions
-- file_processing_history
+## Duplicate Detection
 
-## Logging
+- Detects previously imported files using SHA-256 hashing.
+- Checks file duplicates by person and payment source.
+- Checks transaction IDs for duplicates.
+- Checks UTR numbers across payment sources for the same person.
 
-Application logs are stored in:
+## Reports
 
-logs/application.log
+Monthly reports are generated in the `output/` directory.
 
-## Duplicate Protection
+Reports include:
 
-The application uses SHA-256 hashing to identify previously processed CSV files.
+- Detailed transactions
+- Total income
+- Total expenses
+- Net balance
+- Category-wise expenses
+- Source-wise transaction summaries
+
+## Error Handling and Logging
+
+The application handles:
+
+- Missing files
+- Empty CSV files
+- Invalid dates and amounts
+- Unsupported CSV formats
+- Missing required columns
+- Invalid transaction types
+
+Application logs are stored in `logs/application.log`.
 
 ## Testing
 
-Test the application using:
+Test the application with:
 
-1. Valid transaction records.
-2. Invalid transaction records.
-3. Empty CSV file.
-4. Duplicate CSV file.
-5. Different monthly transaction records.
+1. Valid Custom CSV files.
+2. Google Pay CSV exports.
+3. PhonePe CSV exports.
+4. Invalid CSV files.
+5. Repeated imports of the same file.
+6. Different users and payment sources.
 
-Verify that generated reports match the database records.
+Verify generated reports and database records after importing transactions.
 
 ## Author
 
-Personal Expense Analyzer - Student Project
+Personal Expense Analyzer – MCA Student Project

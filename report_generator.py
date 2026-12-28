@@ -1,227 +1,82 @@
-
-"""Generate expense reports."""
-
+"""Generate person-specific monthly expense reports."""
 import csv
-
 from pathlib import Path
 from datetime import datetime
-
-from database import (
-    get_connection,
-    get_latest_transaction_month
-)
-
+from database import get_connection, get_latest_transaction_month
 
 BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = BASE_DIR / "output"
 
 
-def generate_reports(month=None, logger=None):
-
+def generate_reports(month=None, logger=None, person_name=None):
+    person_name = (person_name or "").strip()
+    if not person_name:
+        raise ValueError("Person name is required to generate person-specific reports")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
     with get_connection() as connection:
-
         if month is None:
-            month = get_latest_transaction_month()
-
+            month = get_latest_transaction_month(person_name)
         if not month:
-
             if logger:
-                logger.warning("No transactions available")
-
+                logger.warning("No transactions available for %s", person_name)
             return []
-
         try:
             datetime.strptime(month, "%Y-%m")
-
         except ValueError:
+            raise ValueError("Month must be in YYYY-MM format")
+        transactions = connection.execute("""
+            SELECT t.transaction_date,t.description,t.amount,t.transaction_type,
+                   t.source,t.person_name,c.category_name AS category
+            FROM transactions t JOIN categories c ON t.category_id=c.id
+            WHERE substr(t.transaction_date,1,7)=? AND t.person_name=?
+            ORDER BY t.transaction_date,t.id
+        """, (month, person_name)).fetchall()
+        category_summary = connection.execute("""
+            SELECT c.category_name AS category,SUM(t.amount) AS total_amount,COUNT(*) AS transaction_count
+            FROM transactions t JOIN categories c ON t.category_id=c.id
+            WHERE substr(t.transaction_date,1,7)=? AND t.person_name=? AND t.transaction_type='Debit'
+            GROUP BY c.category_name ORDER BY total_amount DESC
+        """, (month, person_name)).fetchall()
+        source_summary = connection.execute("""
+            SELECT source,transaction_type,SUM(amount) AS total_amount,COUNT(*) AS transaction_count
+            FROM transactions WHERE substr(transaction_date,1,7)=? AND person_name=?
+            GROUP BY source,transaction_type ORDER BY source,transaction_type
+        """, (month, person_name)).fetchall()
+    if not transactions:
+        if logger:
+            logger.warning("No records found for %s in %s", person_name, month)
+        return []
 
-            raise ValueError(
-                "Month must be in YYYY-MM format"
-            )
+    safe_person = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in person_name)
+    summary_file = OUTPUT_DIR / f"{safe_person}_{month}_expense_summary.csv"
+    detailed_file = OUTPUT_DIR / f"{safe_person}_{month}_detailed_transactions.csv"
+    report_file = OUTPUT_DIR / f"{safe_person}_{month}_monthly_report.txt"
 
-        transactions = connection.execute(
-            """
-            SELECT
-                t.transaction_date,
-                t.description,
-                t.amount,
-                t.transaction_type,
-                c.category_name AS category
-
-            FROM transactions t
-
-            JOIN categories c
-            ON t.category_id = c.id
-
-            WHERE substr(t.transaction_date, 1, 7) = ?
-
-            ORDER BY t.transaction_date, t.id
-            """,
-            (month,)
-        ).fetchall()
-
-        if not transactions:
-
-            if logger:
-                logger.warning("No records found for %s", month)
-
-            return []
-
-        summary = connection.execute(
-            """
-            SELECT
-                c.category_name AS category,
-                SUM(t.amount) AS total_amount,
-                COUNT(*) AS transaction_count
-
-            FROM transactions t
-
-            JOIN categories c
-            ON t.category_id = c.id
-
-            WHERE substr(t.transaction_date, 1, 7) = ?
-            AND t.transaction_type = 'Debit'
-
-            GROUP BY c.category_name
-
-            ORDER BY total_amount DESC
-            """,
-            (month,)
-        ).fetchall()
-
-    summary_file = OUTPUT_DIR / "expense_summary.csv"
-
-    detailed_file = OUTPUT_DIR / "detailed_transactions.csv"
-
-    report_file = OUTPUT_DIR / "monthly_report.txt"
-
-    # Generate category summary CSV
-
-    with open(
-        summary_file,
-        "w",
-        newline="",
-        encoding="utf-8"
-    ) as file:
-
-        writer = csv.writer(file)
-
-        writer.writerow([
-            "Category",
-            "Total_Amount",
-            "Transaction_Count"
-        ])
-
-        for row in summary:
-
-            writer.writerow([
-                row["category"],
-                f'{row["total_amount"]:.2f}',
-                row["transaction_count"]
-            ])
-
-    # Generate detailed transaction CSV
-
-    with open(
-        detailed_file,
-        "w",
-        newline="",
-        encoding="utf-8"
-    ) as file:
-
-        writer = csv.writer(file)
-
-        writer.writerow([
-            "transaction_date",
-            "description",
-            "amount",
-            "transaction_type",
-            "category"
-        ])
-
+    with summary_file.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["Person", "Category", "Total_Amount_INR", "Transaction_Count"])
+        for row in category_summary:
+            writer.writerow([person_name, row["category"], f'{row["total_amount"]:.2f}', row["transaction_count"]])
+    with detailed_file.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["person_name", "source", "transaction_date", "description", "amount", "transaction_type", "category"])
         for row in transactions:
+            writer.writerow([row["person_name"], row["source"], row["transaction_date"], row["description"], f'{row["amount"]:.2f}', row["transaction_type"], row["category"]])
 
-            writer.writerow([
-                row["transaction_date"],
-                row["description"],
-                f'{row["amount"]:.2f}',
-                row["transaction_type"],
-                row["category"]
-            ])
-
-    # Calculate totals
-
-    total_income = sum(
-        row["amount"]
-        for row in transactions
-        if row["transaction_type"] == "Credit"
-    )
-
-    total_expenses = sum(
-        row["amount"]
-        for row in transactions
-        if row["transaction_type"] == "Debit"
-    )
-
-    net_balance = total_income - total_expenses
-
-    total_transactions = len(transactions)
-
-    highest_category = (
-        summary[0]["category"] if summary else "None"
-    )
-
-    month_name = datetime.strptime(
-        month, "%Y-%m"
-    ).strftime("%B %Y").upper()
-
-    # Prepare monthly TXT report
-
-    lines = [
-        "=" * 40,
-        "         PERSONAL EXPENSE ANALYZER",
-        f"               {month_name}",
-        "=" * 40,
-
-        f"TOTAL TRANSACTIONS : {total_transactions}",
-        f"TOTAL INCOME       : Rs. {total_income:,.2f}",
-        f"TOTAL EXPENSES     : Rs. {total_expenses:,.2f}",
-        f"NET BALANCE        : Rs. {net_balance:,.2f}",
-
-        "-" * 40,
-        "CATEGORY-WISE EXPENSE SUMMARY",
-        "-" * 40
-    ]
-
-    for row in summary:
-
-        lines.append(
-            f'{row["category"]:<18} '
-            f'Rs. {row["total_amount"]:>10,.2f}'
-        )
-
-    lines.extend([
-        "-" * 40,
-        f"HIGHEST EXPENSE CATEGORY: {highest_category}",
-        "-" * 40,
-        "Report generated successfully."
-    ])
-
-    with open(
-        report_file,
-        "w",
-        encoding="utf-8"
-    ) as file:
-
-        file.write("\n".join(lines) + "\n")
-
+    income = sum(r["amount"] for r in transactions if r["transaction_type"] == "Credit")
+    expenses = sum(r["amount"] for r in transactions if r["transaction_type"] == "Debit")
+    month_label = datetime.strptime(month, "%Y-%m").strftime("%B %Y").upper()
+    lines = ["=" * 48, "PERSONAL EXPENSE ANALYZER", f"PERSON: {person_name}", f"MONTH: {month_label}", "=" * 48,
+             f"TOTAL TRANSACTIONS : {len(transactions)}", f"TOTAL INCOME       : Rs. {income:,.2f}",
+             f"TOTAL EXPENSES     : Rs. {expenses:,.2f}", f"NET BALANCE        : Rs. {income-expenses:,.2f}",
+             "", "PAYMENT SOURCE SUMMARY", "-" * 48]
+    for row in source_summary:
+        lines.append(f'{row["source"]:<16} {row["transaction_type"]:<8} Rs. {row["total_amount"]:>12,.2f} ({row["transaction_count"]} transactions)')
+    lines.extend(["", "CATEGORY-WISE EXPENSE SUMMARY", "-" * 48])
+    for row in category_summary:
+        lines.append(f'{row["category"]:<20} Rs. {row["total_amount"]:>12,.2f} ({row["transaction_count"]})')
+    lines.extend(["-" * 48, "Report generated successfully."])
+    report_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if logger:
-        logger.info("Monthly reports generated successfully")
-
-    return [
-        str(summary_file),
-        str(detailed_file),
-        str(report_file)
-    ]
+        logger.info("Reports generated for %s, %s", person_name, month)
+    return [str(summary_file), str(detailed_file), str(report_file)]

@@ -10,3 +10,20 @@ logs/*.log
 
 output/*.csv
 output/*.txt
+
+# Private transaction data
+data/*.csv
+
+# SQLite database files
+database/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Generated reports
+output/
+
+# Python cache
+__pycache__/
+*.pyc
