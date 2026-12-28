@@ -22,8 +22,17 @@ def normalize(value):
     return " ".join((value or "").strip().lower().split())
 
 
-def parse(path):
+def parse_phonepe_with_errors(path):
+    """
+    Parse PhonePe CSV while collecting individual row errors.
+
+    Returns:
+        transactions: Successfully parsed transactions.
+        errors: Errors found in individual rows.
+    """
+
     transactions = []
+    errors = []
 
     with Path(path).open(
         "r",
@@ -63,7 +72,7 @@ def parse(path):
     if header_index is None:
         raise ValueError("Unsupported PhonePe CSV format.")
 
-    # Process transaction rows.
+    # Process transaction rows individually.
     for line, row in enumerate(
         rows[header_index + 1:],
         start=header_index + 2
@@ -93,48 +102,60 @@ def parse(path):
         if not transaction_id and not kind and not amount:
             continue
 
-        # Validate actual transaction rows.
-        if not date_value:
-            raise ValueError(
-                f"Line {line}: Transaction date is missing."
-            )
-
         try:
-            dt = datetime.strptime(
-                f"{date_value} {time_value}",
-                "%b %d, %Y %I:%M %p"
-            )
-        except ValueError:
-            raise ValueError(
-                f"Line {line}: Invalid PhonePe date/time."
-            )
+            if not date_value:
+                raise ValueError("Transaction date is missing")
 
-        if kind not in {"CREDIT", "DEBIT"}:
-            raise ValueError(
-                f"Line {line}: PhonePe transaction type "
-                "must be CREDIT or DEBIT."
-            )
+            try:
+                dt = datetime.strptime(
+                    f"{date_value} {time_value}",
+                    "%b %d, %Y %I:%M %p"
+                )
+            except ValueError:
+                raise ValueError("Invalid PhonePe date/time")
 
-        if not description or not amount:
-            raise ValueError(
-                f"Line {line}: Missing transaction description or amount."
-            )
+            if kind not in {"CREDIT", "DEBIT"}:
+                raise ValueError(
+                    "Transaction type must be CREDIT or DEBIT"
+                )
 
-        transactions.append({
-            "transaction_date": dt.isoformat(sep=" "),
-            "description": description,
-            "amount": amount,
-            "transaction_type": (
-                "Credit" if kind == "CREDIT" else "Debit"
-            ),
-            "external_transaction_id": transaction_id or None,
-            "utr_no": get_value("utr") or None,
-            "account": get_value("account") or None,
-        })
+            if not description:
+                raise ValueError("Transaction description is missing")
 
-    if not transactions:
+            if not amount:
+                raise ValueError("Transaction amount is missing")
+
+            transactions.append({
+                "transaction_date": dt.isoformat(sep=" "),
+                "description": description,
+                "amount": amount,
+                "transaction_type": (
+                    "Credit" if kind == "CREDIT" else "Debit"
+                ),
+                "external_transaction_id": transaction_id or None,
+                "utr_no": get_value("utr") or None,
+                "account": get_value("account") or None,
+            })
+
+        except ValueError as error:
+            errors.append(f"Line {line}: {error}")
+
+    if not transactions and not errors:
+        errors.append("No valid PhonePe transactions found in the CSV file.")
+
+    return transactions, errors
+
+
+def parse(path):
+    """
+    Backward-compatible parser for Assignment 01.
+    """
+
+    transactions, errors = parse_phonepe_with_errors(path)
+
+    if errors:
         raise ValueError(
-            "No valid PhonePe transactions found in the CSV file."
+            "PhonePe CSV parsing failed:\n" + "\n".join(errors)
         )
 
     return transactions
