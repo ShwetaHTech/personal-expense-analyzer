@@ -1,47 +1,90 @@
 # Personal Expense Analyzer
 
-A Python and SQLite-based application that imports, validates, categorizes, and analyzes personal financial transactions from Custom CSV, Google Pay, and PhonePe exports.
+A Python-based personal finance management application that imports, validates, categorizes, stores, and analyzes financial transactions from multiple payment sources.
 
-The application supports multiple users, prevents duplicate imports, stores transactions in SQLite, and generates monthly expense reports.
-
-## Technologies Used
-
-- Python 3
-- SQLite
-- SQL
-- CSV
-- Python Logging
-- SHA-256 Hashing
+The application supports both a command-line interface (CLI) and a REST API built using FastAPI. It uses SQLite for persistent storage and provides transaction summaries, history tracking, duplicate detection, and financial reports.
 
 ## Key Features
 
-- Import CSV files directly using their file paths.
-- Support for Custom, Google Pay, and PhonePe CSV formats.
-- Automatic CSV format detection.
-- CSV validation and error handling.
-- Person-wise transaction management.
-- Duplicate file and transaction detection.
-- SQLite database storage.
-- Monthly expense and income reports.
-- Source-wise and category-wise analysis.
-- Application logging.
+- Import transactions from Custom CSV, Google Pay, and PhonePe.
+- Automatically detect CSV formats.
+- Validate transaction records and handle invalid data.
+- Manage transactions for multiple users.
+- Detect duplicate files using SHA-256 hashing.
+- Prevent duplicate transaction imports.
+- Store transactions in an SQLite database.
+- Generate monthly income and expense summaries.
+- View transaction history and individual import details.
+- Generate financial reports with category-wise breakdowns.
+- Access application functionality through REST APIs.
+- Automated API testing using pytest.
 
-## Project Setup
+## Technologies Used
 
-Clone the repository:
+- Python 3.10
+- FastAPI
+- SQLite
+- SQL
+- Uvicorn
+- Pytest
+- HTTPX
+- CSV Processing
+- Python Logging
+- SHA-256 Hashing
+
+## Project Structure
+
+```text
+personal-expense-analyzer/
+│
+├── app/
+│   ├── main.py
+│   ├── routers/
+│   │   └── expenses.py
+│   └── services/
+│       ├── expense_api_service.py
+│       ├── summary_service.py
+│       ├── history_service.py
+│       └── report_service.py
+│
+├── csv_handlers/
+├── validators/
+├── database/
+├── data/
+├── logs/
+├── output/
+├── tests/
+│   ├── conftest.py
+│   └── test_api.py
+│
+├── main.py
+├── database.py
+├── categories.py
+├── expense_service.py
+├── logger_config.py
+├── report_generator.py
+├── requirements.txt
+└── README.md
+```
+
+## Installation and Setup
+
+### 1. Clone the repository
 
 ```bash
 git clone YOUR_GITHUB_REPOSITORY_URL
 cd personal-expense-analyzer
 ```
 
-Ensure Python 3 is installed.
+### 2. Install dependencies
 
-No external packages are required if the project uses only Python standard-library modules.
+```bash
+python -m pip install -r requirements.txt
+```
 
-## How to Run
+## Command-Line Application
 
-Use the following command format:
+Run the application using:
 
 ```bash
 python main.py "CSV_FILE_PATH" --person "PERSON_NAME"
@@ -57,7 +100,7 @@ python main.py "data/phonepe.csv" --person "Pramod"
 python main.py "path/to/custom.csv" --person "Shweta"
 ```
 
-Optional month filter:
+Filter transactions by month:
 
 ```bash
 python main.py "data/phonepe.csv" --person "Pramod" --month 2026-12
@@ -71,23 +114,79 @@ The `--person` argument is mandatory.
 
 Required headers:
 
-`transaction_date, description, amount, transaction_type`
+```text
+transaction_date,description,amount,transaction_type
+```
 
 ### PhonePe CSV
 
-Required headers:
+Supports the PhonePe export format with fields such as:
 
-`Date, Time, Transaction Details, Type, Amount (INR), Transaction ID, UTR No, Account`
+- Date
+- Time
+- Transaction Details
+- Type
+- Amount (INR)
+- Transaction ID
+- UTR No
+- Account
 
 ### Google Pay CSV
 
-Supports the supplied Google Pay statement export layout, including transaction details and UPI reference numbers.
+Supports the supplied Google Pay statement export format, including transaction details and UPI reference information.
 
-Unsupported CSV formats are rejected before database insertion.
+## FastAPI Application
+
+Start the API server:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Application URL:
+
+```text
+http://127.0.0.1:8000
+```
+
+Interactive Swagger documentation:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+Health check:
+
+```text
+http://127.0.0.1:8000/health
+```
+
+## REST API Endpoints
+
+Base path: `/api/v1/expenses`
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/upload` | Upload and process a CSV file |
+| GET | `/summary` | Get income and expense summary |
+| GET | `/history` | View file processing history |
+| GET | `/history/{history_id}` | View individual history details |
+| GET | `/reports` | Generate financial reports |
+
+Additional application endpoints:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | Application status |
+| GET | `/health` | Health check |
+
+Use Swagger UI to explore request parameters, upload files, and test API responses.
 
 ## Database
 
-The application uses SQLite to store:
+The application uses SQLite for persistent storage.
+
+Database information includes:
 
 - Transaction details
 - Person information
@@ -97,54 +196,67 @@ The application uses SQLite to store:
 - Account information
 - File processing history
 
-Existing database records are retained during the non-destructive schema migration. Back up your database before upgrading.
+Existing database records are preserved during the supported schema migration.
 
 ## Duplicate Detection
 
-- Detects previously imported files using SHA-256 hashing.
-- Checks file duplicates by person and payment source.
-- Checks transaction IDs for duplicates.
-- Checks UTR numbers across payment sources for the same person.
+The application provides:
+
+- SHA-256-based file duplicate detection.
+- Person-wise and source-wise file duplicate checks.
+- Transaction ID duplicate checks.
+- UTR-based duplicate checks.
 
 ## Reports
 
-Monthly reports are generated in the `output/` directory.
+Financial reports include:
 
-Reports include:
-
-- Detailed transactions
 - Total income
 - Total expenses
 - Net balance
-- Category-wise expenses
-- Source-wise transaction summaries
+- Category-wise expense breakdown
+- Transaction details
+- Monthly summaries
+
+Generated reports are stored in the `output/` directory.
+
+## Automated Testing
+
+The project uses pytest and FastAPI TestClient.
+
+Run all tests:
+
+```bash
+pytest -v
+```
+
+Test coverage includes:
+
+- Home and health endpoints
+- Successful CSV uploads
+- Duplicate uploads
+- Invalid file extensions
+- Summary API
+- History API
+- Individual history details
+- Reports API
+- Invalid dates and date ranges
+- Pagination validation
+
+Current test result: **14 passed**.
 
 ## Error Handling and Logging
 
-The application handles:
+The application handles missing files, invalid dates, incorrect amounts, unsupported CSV formats, missing required columns, and invalid transaction types.
 
-- Missing files
-- Empty CSV files
-- Invalid dates and amounts
-- Unsupported CSV formats
-- Missing required columns
-- Invalid transaction types
+Application logs are stored in:
 
-Application logs are stored in `logs/application.log`.
-
-## Testing
-
-Test the application with:
-
-1. Valid Custom CSV files.
-2. Google Pay CSV exports.
-3. PhonePe CSV exports.
-4. Invalid CSV files.
-5. Repeated imports of the same file.
-6. Different users and payment sources.
-
-Verify generated reports and database records after importing transactions.
+```text
+logs/application.log
+```
 
 ## Author
 
-Personal Expense Analyzer – MCA Student Project
+**Shweta Hanamant Kumbhar**
+
+MCA Student | Personal Expense Analyzer Project
