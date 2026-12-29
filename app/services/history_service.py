@@ -59,3 +59,33 @@ def get_processing_history(person_name=None, status=None, limit=20, offset=0):
         "offset": offset,
         "history": [dict(row) for row in rows]
     }
+
+
+def get_history_details(history_id):
+    """Retrieve details of one file processing history record."""
+
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                file_name,
+                person_name,
+                source,
+                total_records,
+                success_records,
+                failed_records,
+                status,
+                started_at,
+                completed_at,
+                error_message
+            FROM file_processing_history
+            WHERE id = ?
+            """,
+            (history_id,)
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    return dict(row)

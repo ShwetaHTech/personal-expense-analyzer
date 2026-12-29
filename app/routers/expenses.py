@@ -7,6 +7,11 @@ from app.services.summary_service import get_expense_summary
 from app.services.expense_api_service import process_uploaded_csv
 from app.services.history_service import get_processing_history
 
+from app.services.history_service import (
+    get_processing_history,
+    get_history_details
+)
+
 router = APIRouter(
     prefix="/api/v1/expenses",
     tags=["Expenses"]
@@ -158,3 +163,22 @@ def expense_history(
         limit=limit,
         offset=offset
     )
+
+#  for individual history details
+@router.get("/history/{history_id}")
+def individual_history_details(history_id: int):
+    if history_id <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="History ID must be a positive integer."
+        )
+
+    result = get_history_details(history_id)
+
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="History record not found."
+        )
+
+    return result
