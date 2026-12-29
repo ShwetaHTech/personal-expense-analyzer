@@ -1,9 +1,18 @@
-from fastapi import APIRouter
+
+import tempfile
+from pathlib import Path
+from datetime import datetime
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from app.services.summary_service import get_expense_summary
+from app.services.expense_api_service import process_uploaded_csv
+
 
 router = APIRouter(
     prefix="/api/v1/expenses",
     tags=["Expenses"]
 )
+
+MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5 MB
 
 
 @router.get("/test")
@@ -11,3 +20,94 @@ def test_expenses_router():
     return {
         "message": "Expenses router is working"
     }
+
+
+@router.post("/upload")
+async def upload_expenses(
+    person_name: str = Form(...),
+    file: UploadFile = File(...)
+):
+    filename = Path(file.filename or "").name
+
+    if not filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Filename is required."
+        )
+
+    if Path(filename).suffix.lower() not in {".csv", ".txt"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Only CSV and TXT files are supported."
+        )
+
+    content = await file.read(MAX_UPLOAD_SIZE + 1)
+
+    if not content:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is empty."
+        )
+
+    if len(content) > MAX_UPLOAD_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="File size exceeds the 5 MB limit."
+        )
+
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_file = Path(temp_dir) / filename
+            temp_file.write_bytes(content)
+
+            result = process_uploaded_csv(
+                temp_file,
+                person_name
+            )
+
+        return result
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        ) from error
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to process the uploaded file."
+        ) from error
+
+    finally:
+        await file.close()
+
+
+@router.get("/summary")
+def expense_summary(
+    person_name: str = None,
+    month: str = None
+):
+    if person_name is not None:
+        person_name = person_name.strip()
+
+        if not person_name:
+            raise HTTPException(
+                status_code=400,
+                detail="Person name cannot be empty."
+            )
+
+    if month is not None:
+        try:
+            datetime.strptime(month, "%Y-%m")
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Month must be in YYYY-MM format."
+            )
+
+    return get_expense_summary(
+        person_name=person_name,
+        month=month
+    )
+
