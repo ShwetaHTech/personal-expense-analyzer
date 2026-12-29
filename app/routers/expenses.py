@@ -5,7 +5,7 @@ from datetime import datetime
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from app.services.summary_service import get_expense_summary
 from app.services.expense_api_service import process_uploaded_csv
-
+from app.services.history_service import get_processing_history
 
 router = APIRouter(
     prefix="/api/v1/expenses",
@@ -111,3 +111,50 @@ def expense_summary(
         month=month
     )
 
+
+@router.get("/history")
+def expense_history(
+    person_name: str = None,
+    status: str = None,
+    limit: int = 20,
+    offset: int = 0
+):
+    if person_name is not None:
+        person_name = person_name.strip()
+        if not person_name:
+            raise HTTPException(
+                status_code=400,
+                detail="Person name cannot be empty."
+            )
+
+    if status is not None:
+        status = status.strip().upper()
+        allowed_statuses = {
+            "COMPLETED", "PARTIAL", "FAILED",
+            "DUPLICATE", "PROCESSING"
+        }
+
+        if status not in allowed_statuses:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid status value."
+            )
+
+    if limit < 1 or limit > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Limit must be between 1 and 100."
+        )
+
+    if offset < 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Offset cannot be negative."
+        )
+
+    return get_processing_history(
+        person_name=person_name,
+        status=status,
+        limit=limit,
+        offset=offset
+    )
