@@ -7,6 +7,8 @@ from app.services.summary_service import get_expense_summary
 from app.services.expense_api_service import process_uploaded_csv
 from app.services.history_service import get_processing_history
 
+from app.services.report_service import generate_expense_report
+
 from app.services.history_service import (
     get_processing_history,
     get_history_details
@@ -182,3 +184,65 @@ def individual_history_details(history_id: int):
         )
 
     return result
+
+ #for generating expense reports
+@router.get("/reports")
+def expense_reports(
+    person_name: str = None,
+    start_date: str = None,
+    end_date: str = None,
+    limit: int = 100,
+    offset: int = 0
+):
+    if person_name is not None:
+        person_name = person_name.strip()
+
+        if not person_name:
+            raise HTTPException(
+                status_code=400,
+                detail="Person name cannot be empty."
+            )
+
+    if start_date is not None:
+        try:
+            datetime.strptime(start_date, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Start date must be in YYYY-MM-DD format."
+            )
+
+    if end_date is not None:
+        try:
+            datetime.strptime(end_date, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="End date must be in YYYY-MM-DD format."
+            )
+
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(
+            status_code=400,
+            detail="Start date cannot be after end date."
+        )
+
+    if limit < 1 or limit > 500:
+        raise HTTPException(
+            status_code=400,
+            detail="Limit must be between 1 and 500."
+        )
+
+    if offset < 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Offset cannot be negative."
+        )
+
+    return generate_expense_report(
+        person_name=person_name,
+        start_date=start_date,
+        end_date=end_date,
+        limit=limit,
+        offset=offset
+    )
