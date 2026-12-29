@@ -1,0 +1,185 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #f5f7fb;
+    font-family: Arial, sans-serif;
+    color: #263248;
+}
+
+.app-container {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 250px;
+    background: #172554;
+    color: white;
+    padding: 25px 18px;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.sidebar h4 {
+    font-weight: 700;
+    margin-bottom: 30px;
+}
+
+.sidebar-subtitle {
+    font-size: 11px;
+    color: #a5b4fc;
+    letter-spacing: 1px;
+}
+
+.sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sidebar .nav-link {
+    color: #dbeafe;
+    padding: 12px;
+    border-radius: 8px;
+    text-decoration: none;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+    background: #3152a0;
+    color: white;
+}
+
+.sidebar .nav-link i {
+    margin-right: 10px;
+}
+
+.sidebar-footer {
+    margin-top: auto;
+    padding-top: 30px;
+    font-size: 12px;
+    color: #cbd5e1;
+}
+
+.main-content {
+    flex: 1;
+    min-width: 0;
+    padding: 25px;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    gap: 15px;
+}
+
+.topbar h5 {
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.topbar p,
+.welcome-section p {
+    color: #718096;
+    margin-bottom: 0;
+}
+
+.status-label {
+    color: #15803d;
+    font-size: 13px;
+}
+
+.status-label i {
+    font-size: 8px;
+}
+
+.welcome-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    gap: 15px;
+}
+
+.welcome-section h3 {
+    font-weight: 700;
+}
+
+.summary-card,
+.content-card {
+    background: white;
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+}
+
+.summary-card {
+    min-height: 155px;
+    border-left: 4px solid #3152a0;
+}
+
+.summary-card p {
+    color: #718096;
+    margin: 12px 0 5px;
+}
+
+.summary-card h3 {
+    font-size: 25px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.card-icon {
+    font-size: 23px;
+    color: #3152a0;
+}
+
+.income-card { border-color: #16a34a; }
+.expense-card { border-color: #dc2626; }
+.balance-card { border-color: #2563eb; }
+.transaction-card { border-color: #9333ea; }
+
+.content-card h5 {
+    font-weight: 700;
+    margin-bottom: 22px;
+}
+
+.content-card canvas {
+    max-height: 300px;
+}
+
+@media (max-width: 768px) {
+    .app-container {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+    }
+
+    .sidebar nav {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .sidebar-footer {
+        display: none;
+    }
+
+    .main-content {
+        padding: 16px;
+    }
+
+    .welcome-section,
+    .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
